@@ -23,6 +23,11 @@ export function initialState() {
       goal: 'strength',
       diet: 'any',
       workoutTime: '18:30',
+      trainDays: [1, 3, 5],
+      equipment: 'gym',
+      theme: 'dark',
+      reminders: { checkin: false, checkinTime: '08:00', lunch: false, lunchTime: '14:00', water: false },
+      aiKey: '',
       kcal: 2000,
       protein: 100,
       carbs: 230,
@@ -35,6 +40,11 @@ export function initialState() {
     active: null,  // the workout in progress, if any
     weights: [],   // { date, kg }
     habits: DEFAULT_HABITS,
+    favorites: [],     // food ids starred for quick logging
+    mealPlans: {},     // "YYYY-MM-DD" -> { Breakfast: recipeId, ... }
+    grocery: {},       // food id -> true when ticked off
+    measurements: [],  // { date, waist, chest, hips, arm, thigh }
+    coachChat: [],     // recent AI coach messages
   }
 }
 

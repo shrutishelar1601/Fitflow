@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { ChevronLeft, ChevronRight, Pencil, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Copy, Pencil, Plus } from 'lucide-react'
 import { AddFoodDialog, EditFoodDialog } from '../components/FoodDialogs.jsx'
+import MealPlanner from '../components/MealPlanner.jsx'
 import { MacroBar, SourceTag } from '../components/ui.jsx'
 import { MEALS } from '../data/mealPlan.js'
 import { addDays, dayKey, prettyDay } from '../lib/dates.js'
-import { dayTotals, planSlot, plannedKcal } from '../lib/logic.js'
+import { logTemplates, yesterdaysMeal } from '../lib/foodlog.js'
+import { dayTotals, planSlot, plannedKcal, plansFor } from '../lib/logic.js'
 import { editDay, getDay, newId, useStore } from '../lib/store.jsx'
 import Recipes from './Recipes.jsx'
 
@@ -19,19 +21,29 @@ export default function Fuel() {
   const p = state.profile
   const day = getDay(state, date)
   const totals = dayTotals(day)
-  const planned = plannedKcal(day, p.diet)
+  const plans = plansFor(state, date)
+  const planned = plannedKcal(day, p.diet, plans)
   const loggedPct = Math.min(100, (totals.kcal / p.kcal) * 100)
 
   function ateThePlan(meal) {
-    const slot = planSlot(p.diet, meal)
+    const slot = planSlot(p.diet, meal, plans[meal])
     update((d) => {
       const dd = editDay(d, date)
-      for (const it of slot.items) {
+      if (slot.recipe) {
+        const n = slot.n
+        dd.foods.push({ id: newId(), meal, time: slot.time, name: slot.recipe.name, amount: '1 serving', source: 'recipe', recipeId: slot.recipe.id, est: n.est, kcal: n.kcal, p: n.p, c: n.c, f: n.f })
+      } else for (const it of slot.items) {
         dd.foods.push({ id: newId(), meal, time: slot.time, foodId: it.food.id, name: it.food.name, grams: it.grams, source: 'typical', est: !!it.food.est, kcal: it.kcal, p: it.p, c: it.c, f: it.f })
       }
       dd.plan[meal] = 'eaten'
     })
     notify(`${meal} logged`)
+  }
+
+  function sameAsYesterday(meal) {
+    const prev = yesterdaysMeal(state, date, meal)
+    update((d) => logTemplates(d, date, meal, prev, p))
+    notify(`Copied yesterday’s ${meal.toLowerCase()}`)
   }
 
   function setPlan(meal, value) {
@@ -47,20 +59,22 @@ export default function Fuel() {
       <div className="between" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <div className="stack" style={{ gap: 10 }}>
           <span className="lbl">Fuel</span>
-          <h1 className="x" style={{ fontSize: 'clamp(30px, 3.4vw, 44px)', lineHeight: 1 }}>{tab === 'log' ? 'Food log' : 'Recipes'}</h1>
-          <div className="seg" role="group" aria-label="Fuel section" style={{ width: 260 }}>
+          <h1 className="x" style={{ fontSize: 'clamp(30px, 3.4vw, 44px)', lineHeight: 1 }}>{{ log: 'Food log', recipes: 'Recipes', plan: 'Meal plan' }[tab]}</h1>
+          <div className="seg" role="group" aria-label="Fuel section" style={{ width: 330, maxWidth: '100%' }}>
             <button aria-pressed={tab === 'log'} onClick={() => setTab('log')}>Food log</button>
+            <button aria-pressed={tab === 'plan'} onClick={() => setTab('plan')}>Plan</button>
             <button aria-pressed={tab === 'recipes'} onClick={() => setTab('recipes')}>Recipes</button>
           </div>
         </div>
-        <div className="row" role="group" aria-label="Choose day">
+        {tab !== 'plan' && <div className="row" role="group" aria-label="Choose day">
           <button className="icon-btn" aria-label="Previous day" onClick={() => setDate(addDays(date, -1))}><ChevronLeft size={18} /></button>
           <span className="m" style={{ minWidth: 120, textAlign: 'center' }}>{date === today ? 'Today' : prettyDay(date)}</span>
           <button className="icon-btn" aria-label="Next day" onClick={() => setDate(addDays(date, 1))} disabled={date >= today}><ChevronRight size={18} /></button>
-        </div>
+        </div>}
       </div>
 
       {tab === 'recipes' && <Recipes date={date} />}
+      {tab === 'plan' && <MealPlanner />}
       {tab === 'log' && <>
       <div className="grid-wide">
         <section className="card" aria-label="Totals">
@@ -88,7 +102,9 @@ export default function Fuel() {
           const entries = day.foods.filter((f) => f.meal === meal)
           const kcal = entries.reduce((s, f) => s + f.kcal, 0)
           const status = day.plan[meal]
-          const slot = planSlot(p.diet, meal)
+          const slot = planSlot(p.diet, meal, plans[meal])
+          const prev = entries.length ? [] : yesterdaysMeal(state, date, meal)
+          const prevKcal = prev.reduce((s, f) => s + f.kcal, 0)
           return (
             <section key={meal} className="card" aria-label={meal}>
               <div className="between">
@@ -115,8 +131,8 @@ export default function Fuel() {
 
               {!status && (
                 <div className="planned" style={{ borderRadius: 12, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <span className="lbl">Suggested · {slot.time}</span>
-                  <span className="soft small">{slot.items.map((i) => `${i.food.name} (${i.grams} g)`).join(' · ')}</span>
+                  <span className="lbl">{slot.recipe ? 'Planned recipe' : 'Suggested'} · {slot.time}</span>
+                  {slot.recipe ? <strong>{slot.recipe.name}</strong> : <span className="soft small">{slot.items.map((i) => `${i.food.name} (${i.grams} g)`).join(' · ')}</span>}
                   <span className="m small soft">~{slot.kcal} kcal · not counted yet</span>
                   <div className="row">
                     <button className="btn btn-light" onClick={() => ateThePlan(meal)}>I ate this</button>
@@ -125,6 +141,12 @@ export default function Fuel() {
                     <button className="btn-link" onClick={() => setTab('recipes')}>Recipe ideas</button>
                   </div>
                 </div>
+              )}
+
+              {prev.length > 0 && (
+                <button className="btn-link" style={{ alignSelf: 'flex-start', display: 'inline-flex', gap: 6, alignItems: 'center' }} onClick={() => sameAsYesterday(meal)}>
+                  <Copy size={14} aria-hidden="true" /> Same as yesterday ({prev.length} {prev.length === 1 ? 'item' : 'items'} · {prevKcal} kcal)
+                </button>
               )}
 
               {status && (

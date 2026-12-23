@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CalendarCheck2, Dumbbell, Plus, Salad, Sun, TrendingUp } from 'lucide-react'
 import { Logo } from './components/ui.jsx'
 import Fuel from './pages/Fuel.jsx'
@@ -8,6 +8,7 @@ import Progress from './pages/Progress.jsx'
 import Today from './pages/Today.jsx'
 import Train from './pages/Train.jsx'
 import { StoreProvider, useStore } from './lib/store.jsx'
+import { useReminders } from './lib/reminders.js'
 
 const PAGES = [
   { id: 'today', label: 'Today', icon: Sun, Component: Today },
@@ -25,8 +26,26 @@ export default function App() {
   )
 }
 
+// Apply dark / light / match-device to the whole page.
+function useTheme(theme) {
+  useEffect(() => {
+    const media = window.matchMedia?.('(prefers-color-scheme: light)')
+    const apply = () => {
+      const light = theme === 'light' || (theme === 'system' && media?.matches)
+      document.documentElement.dataset.theme = light ? 'light' : 'dark'
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#f3f1eb' : '#0e110f')
+    }
+    apply()
+    if (theme !== 'system' || !media) return
+    media.addEventListener('change', apply)
+    return () => media.removeEventListener('change', apply)
+  }, [theme])
+}
+
 function Shell() {
-  const { state } = useStore()
+  const { state, notify } = useStore()
+  useTheme(state.profile.theme ?? 'dark')
+  useReminders(state, notify)
   const [page, setPage] = useState('today')
   const [settings, setSettings] = useState(false)
 

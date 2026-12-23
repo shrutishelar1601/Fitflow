@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Trash2 } from 'lucide-react'
+import { Measurements, ProgressPhotos, WeeklyRecap } from '../components/ProgressExtras.jsx'
 import { dayKey, lastNDays, prettyDay, weekdayLetter } from '../lib/dates.js'
 import { dayTotals, sevenDayAverage, sessionsOn } from '../lib/logic.js'
 import { getDay, useStore } from '../lib/store.jsx'
@@ -19,13 +20,13 @@ function WeightChart({ points }) {
   const line = points.map((p, i) => `${i ? 'L' : 'M'} ${x(i).toFixed(1)} ${y(p.avg).toFixed(1)}`).join(' ')
   return (
     <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto' }} role="img" aria-label={`Weight trend: from ${points[0].avg.toFixed(1)} to ${points[points.length - 1].avg.toFixed(1)} kg, 7-day average`}>
-      <line x1={pad} x2={W - pad} y1={H - pad} y2={H - pad} stroke="#262c27" />
-      <text x={pad} y={14} fill="#9aa39b" fontSize="12" fontFamily="IBM Plex Mono, monospace">{max} kg</text>
-      <text x={pad} y={H - 8} fill="#9aa39b" fontSize="12" fontFamily="IBM Plex Mono, monospace">{min} kg</text>
+      <line x1={pad} x2={W - pad} y1={H - pad} y2={H - pad} stroke="var(--line)" />
+      <text x={pad} y={14} fill="var(--muted)" fontSize="12" fontFamily="IBM Plex Mono, monospace">{max} kg</text>
+      <text x={pad} y={H - 8} fill="var(--muted)" fontSize="12" fontFamily="IBM Plex Mono, monospace">{min} kg</text>
       {points.map((p, i) => (
-        <circle key={p.date} cx={x(i)} cy={y(p.kg)} r="4" fill="#6f786f" />
+        <circle key={p.date} cx={x(i)} cy={y(p.kg)} r="4" fill="var(--figure-far)" />
       ))}
-      <path d={line} fill="none" stroke="#f1f3ee" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d={line} fill="none" stroke="var(--text)" strokeWidth="2.5" strokeLinejoin="round" />
     </svg>
   )
 }
@@ -67,6 +68,8 @@ export default function Progress() {
         <h1 className="x" style={{ fontSize: 'clamp(30px, 3.4vw, 44px)', lineHeight: 1 }}>The long view</h1>
         <p className="soft" style={{ maxWidth: 560, lineHeight: 1.55 }}>Daily numbers bounce around. Trends are what matter, so this page shows averages, not single days.</p>
       </div>
+
+      <WeeklyRecap />
 
       <div className="grid-wide">
         <section className="card" aria-label="Body weight">
@@ -132,6 +135,11 @@ export default function Progress() {
           </ul>
           <p className="muted small">Averages only count days you logged, so a missed day doesn’t drag the numbers down.</p>
         </section>
+      </div>
+
+      <div className="grid-wide">
+        <Measurements />
+        <ProgressPhotos />
       </div>
     </div>
   )

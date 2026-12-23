@@ -88,6 +88,8 @@ export function MacroBar({ label, value, target, unit, color }) {
 
 export function SourceTag({ entry }) {
   if (entry.source === 'custom') return <span className="tag mine">YOURS</span>
+  if (entry.source === 'photo') return <span className="tag est">PHOTO · EST.</span>
+  if (entry.source === 'label') return <span className="tag mine">LABEL</span>
   if (entry.source === 'recipe') return <span className={`tag ${entry.est ? 'est' : ''}`}>RECIPE{entry.est ? ' · EST.' : ''}</span>
   if (entry.est) return <span className="tag est">EST.</span>
   return <span className="tag">TYPICAL</span>

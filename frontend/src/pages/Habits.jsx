@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Check, Minus, Plus, Trash2 } from 'lucide-react'
+import { Check, Footprints, Minus, Moon, Plus, Trash2 } from 'lucide-react'
+import { Stepper } from '../components/ui.jsx'
 import { dayKey, lastNDays, weekdayLetter } from '../lib/dates.js'
 import { editDay, getDay, newId, useStore } from '../lib/store.jsx'
 
@@ -21,6 +22,17 @@ export default function Habits() {
       dd.water = Math.max(0, dd.water + delta)
     })
   }
+
+  function setDay(field, value) {
+    update((d) => {
+      const dd = editDay(d, key)
+      if (value > 0) dd[field] = value
+      else delete dd[field]
+    })
+  }
+
+  const weekSleep = week.map((k) => getDay(state, k).sleep ?? 0)
+  const weekSteps = week.map((k) => getDay(state, k).steps ?? 0)
 
   function toggle(id, k = key) {
     update((d) => {
@@ -57,6 +69,32 @@ export default function Habits() {
             <button className="btn" onClick={() => water(500)}><Plus size={16} /> Bottle (500 ml)</button>
             <button className="icon-btn" aria-label="Remove a glass" onClick={() => water(-GLASS)} disabled={!day.water}><Minus size={18} /></button>
           </div>
+        </section>
+
+        <section className="card" aria-label="Sleep and steps">
+          <div className="between">
+            <h2 className="x card-title">Sleep &amp; steps</h2>
+            <span className="lbl">Last night · today</span>
+          </div>
+          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+            <div className="stack" style={{ gap: 6 }}>
+              <span className="lbl" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><Moon size={13} aria-hidden="true" /> Sleep</span>
+              <Stepper label="sleep" value={day.sleep ?? 0} step={0.5} unit="hours" onChange={(v) => setDay('sleep', v)} format={(v) => (v ? v.toFixed(1) : '—')} />
+            </div>
+            <div className="stack" style={{ gap: 6 }}>
+              <label className="lbl" htmlFor="steps" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><Footprints size={13} aria-hidden="true" /> Steps</label>
+              <input id="steps" className="input m" inputMode="numeric" style={{ fontSize: 24, minHeight: 62 }} placeholder="e.g. 7500" value={day.steps ?? ''} onChange={(e) => setDay('steps', Math.min(100000, parseInt(e.target.value.replace(/\D/g, ''), 10) || 0))} />
+            </div>
+          </div>
+          <div className="row" style={{ gap: 6, alignItems: 'flex-end', height: 56 }} aria-label="Sleep, last 7 days">
+            {week.map((k, i) => (
+              <div key={k} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+                <div title={`${weekSleep[i] || 0} h · ${weekSteps[i] || 0} steps`} style={{ width: '100%', maxWidth: 26, height: Math.max(3, (Math.min(weekSleep[i], 10) / 10) * 40), borderRadius: 6, background: weekSleep[i] >= 7 ? 'var(--sky)' : weekSleep[i] ? 'var(--line-strong)' : 'var(--line)' }} />
+                <span className="m" style={{ fontSize: 11, color: 'var(--muted)' }}>{weekdayLetter(k)}</span>
+              </div>
+            ))}
+          </div>
+          <p className="muted small">Type these in from your phone or watch. Bars show sleep: blue means 7 hours or more. (A website can’t read Apple Health or Google Fit directly.)</p>
         </section>
 
         <section className="card" aria-label="Today's habits">

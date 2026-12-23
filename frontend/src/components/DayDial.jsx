@@ -24,13 +24,13 @@ export default function DayDial({ events, nowHours, centerTop, centerBottom, lab
   const [nx2, ny2] = point(nowHours, R + 22)
   return (
     <svg viewBox="0 0 320 320" style={{ width: '100%', maxWidth: 300, height: 'auto', flex: '0 0 auto' }} role="img" aria-label={label}>
-      <circle cx={C} cy={C} r={R} fill="none" stroke="#232823" strokeWidth="16" />
+      <circle cx={C} cy={C} r={R} fill="none" stroke="var(--track)" strokeWidth="16" />
       {events.map((ev, i) => (
         <path
           key={i}
           d={arc(ev.start, ev.end)}
           fill="none"
-          stroke={ev.logged ? COLORS[ev.kind] : '#f1f3ee'}
+          stroke={ev.logged ? COLORS[ev.kind] : "var(--text)"}
           strokeOpacity={ev.logged ? 1 : 0.75}
           strokeWidth="16"
           strokeDasharray={ev.logged ? undefined : '3 3'}
@@ -38,16 +38,16 @@ export default function DayDial({ events, nowHours, centerTop, centerBottom, lab
       ))}
       <line x1={nx1} y1={ny1} x2={nx2} y2={ny2} stroke="var(--ember)" strokeWidth="4" strokeLinecap="round" />
       <circle cx={nx2} cy={ny2} r="6" fill="var(--ember)" />
-      <g fontFamily="IBM Plex Mono, monospace" fontSize="12" fill="#9aa39b" textAnchor="middle">
+      <g fontFamily="IBM Plex Mono, monospace" fontSize="12" fill="var(--muted)" textAnchor="middle">
         <text x="160" y="19">00</text>
         <text x="303" y="164">06</text>
         <text x="160" y="311">12</text>
         <text x="17" y="164">18</text>
       </g>
-      <text x="160" y="160" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="44" fontWeight="600" fill="#f1f3ee">
+      <text x="160" y="160" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="44" fontWeight="600" fill="var(--text)">
         {centerTop}
       </text>
-      <text x="160" y="188" textAnchor="middle" fontFamily="Archivo, sans-serif" fontSize="14" fill="#c9cfc8">
+      <text x="160" y="188" textAnchor="middle" fontFamily="Archivo, sans-serif" fontSize="14" fill="var(--text-2)">
         {centerBottom}
       </text>
     </svg>

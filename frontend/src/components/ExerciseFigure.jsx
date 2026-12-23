@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Pause, Play } from 'lucide-react'
 import { FIGURES } from '../data/exerciseFigures.js'
+import { EXERCISES } from '../data/workouts.js'
 
 const PERIOD = 2800 // ms for one full rep (down and back up)
 const FAR_OFFSET = [-5, -1]
 const NEAR = 'var(--text)'
-const FAR = '#6f786f'
+const FAR = 'var(--figure-far)'
 
 const motionQuery = () =>
   typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
@@ -59,17 +60,17 @@ function Dumbbell({ at, vertical = false, color }) {
 
 function Figure({ fig, t, ghost }) {
   const p = poseAt(fig, t)
-  const near = ghost ? '#3a423b' : NEAR
-  const far = ghost ? '#2a302b' : FAR
-  const db = ghost ? '#3a423b' : 'var(--ember)'
+  const near = ghost ? 'var(--line-strong)' : NEAR
+  const far = ghost ? 'var(--line)' : FAR
+  const db = ghost ? 'var(--line-strong)' : 'var(--ember)'
   return (
     <g>
       {/* far side limbs first, so the near side draws on top */}
       <Limb points={[p.hp, p.kn2, p.an2, p.to2]} color={far} />
       <Limb points={[p.sh, p.el2, p.ha2]} color={far} width={7} />
-      {(fig.db === 'both') && <Dumbbell at={p.ha2} color={ghost ? far : '#a8472a'} />}
+      {(fig.db === 'both') && <Dumbbell at={p.ha2} color={ghost ? far : 'var(--ember-soft)'} />}
       <Limb points={[p.hp, p.kn, p.an, p.to]} color={near} />
-      <Limb points={[p.sh, p.hp]} color={near} width={12} />
+      <Limb points={p.sp ? [p.sh, p.sp, p.hp] : [p.sh, p.hp]} color={near} width={12} />
       <Limb points={[p.sh, p.hd]} color={near} width={6} />
       <circle cx={p.hd[0]} cy={p.hd[1]} r="9" fill={near} />
       {fig.cable && <line x1={p.ha[0]} y1={p.ha[1]} x2={fig.cable[0]} y2={fig.cable[1]} stroke={ghost ? far : 'var(--muted)'} strokeWidth="1.5" />}
@@ -92,7 +93,9 @@ function Figure({ fig, t, ghost }) {
  * animate={false}, it shows a still: the start pose faint, the end pose solid.
  */
 export default function ExerciseFigure({ id, name, animate = true, controls = false, height = 180 }) {
-  const fig = FIGURES[id]
+  const meta = EXERCISES[id]
+  const raw = FIGURES[meta?.figure ?? id]
+  const fig = raw && meta?.bare ? { ...raw, db: undefined } : raw
   const reduced = useReducedMotion()
   const [paused, setPaused] = useState(false)
   const [t, setT] = useState(1)
@@ -118,9 +121,9 @@ export default function ExerciseFigure({ id, name, animate = true, controls = fa
       <svg viewBox="0 -12 240 172" style={{ width: '100%', height, display: 'block' }} role="img" aria-label={`${name ?? 'Exercise'}: drawing of the movement from start to end position`}>
         <line x1="0" y1="150.5" x2="240" y2="150.5" stroke="var(--line)" strokeWidth="1" />
         {(fig.equip ?? []).map(([kind, ...v], i) =>
-          kind === 'rect' ? <rect key={i} x={v[0]} y={v[1]} width={v[2]} height={v[3]} rx="2" fill="#2e352f" /> :
-          kind === 'circle' ? <circle key={i} cx={v[0]} cy={v[1]} r={v[2]} fill="#2e352f" /> :
-          <line key={i} x1={v[0]} y1={v[1]} x2={v[2]} y2={v[3]} stroke="#2e352f" strokeWidth="4" />,
+          kind === 'rect' ? <rect key={i} x={v[0]} y={v[1]} width={v[2]} height={v[3]} rx="2" fill="var(--equip)" /> :
+          kind === 'circle' ? <circle key={i} cx={v[0]} cy={v[1]} r={v[2]} fill="var(--equip)" /> :
+          <line key={i} x1={v[0]} y1={v[1]} x2={v[2]} y2={v[3]} stroke="var(--equip)" strokeWidth="4" />,
         )}
         {still && <Figure fig={fig} t={0} ghost />}
         <Figure fig={fig} t={still ? 1 : t} />

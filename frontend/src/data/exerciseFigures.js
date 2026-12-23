@@ -99,6 +99,36 @@ export const FIGURES = {
   },
 }
 
+// Extra figures: bodyweight back/shoulder moves and stretches.
+// `sp` is an optional mid-spine joint so the back can round or arch.
+Object.assign(FIGURES, {
+  superman: {
+    base: { hp: [112, 144] },
+    a: { hd: [40, 134], sh: [58, 140], el: [36, 142], ha: [14, 144], kn: [146, 146], an: [180, 147], to: [186, 150] },
+    b: { hd: [42, 120], sh: [60, 130], el: [38, 124], ha: [16, 116], kn: [146, 142], an: [180, 134], to: [186, 132] },
+  },
+  'pike-pushup': {
+    base: { ha: [70, 148], an: [170, 142], to: [178, 150] },
+    a: { hd: [72, 110], sh: [84, 104], el: [77, 126], hp: [130, 70], kn: [150, 106] },
+    b: { hd: [78, 134], sh: [92, 124], el: [96, 146], hp: [134, 78], kn: [152, 110] },
+  },
+  'cat-cow': {
+    base: { sh: [62, 108], el: [62, 128], ha: [62, 148], hp: [128, 110], kn: [128, 148], an: [162, 148], to: [168, 146] },
+    a: { hd: [48, 124], sp: [95, 92] },
+    b: { hd: [46, 98], sp: [95, 120] },
+  },
+  'childs-pose': {
+    base: { an: [156, 148], to: [162, 146] },
+    a: { hd: [48, 116], sh: [62, 108], sp: [95, 104], el: [62, 128], ha: [62, 148], hp: [128, 110], kn: [128, 148] },
+    b: { hd: [82, 140], sh: [98, 134], sp: [124, 128], el: [72, 146], ha: [46, 148], hp: [150, 130], kn: [114, 148] },
+  },
+  'hip-flexor': {
+    base: { an: [150, 148], to: [162, 150], kn2: [100, 148], an2: [68, 148], to2: [62, 146] },
+    a: { hd: [112, 48], sh: [112, 64], el: [126, 90], ha: [116, 108], hp: [112, 114], kn: [150, 116] },
+    b: { hd: [119, 52], sh: [120, 68], el: [122, 40], ha: [126, 16], hp: [124, 118], kn: [152, 118] },
+  },
+})
+
 // Plain-language how-to for every exercise.
 export const GUIDES = {
   'db-bench': { steps: ['Lie on the bench, feet flat, a dumbbell in each hand above your chest.', 'Lower slowly until your elbows are just below the bench, about 2 seconds.', 'Press back up until your arms are straight, without locking hard.'], avoid: 'Bouncing the weights off your chest or arching your back off the bench.' },
@@ -115,5 +145,12 @@ export const GUIDES = {
   'db-squat': { steps: ['Stand with feet shoulder-width, a dumbbell at each side.', 'Sit down and back, chest up, until thighs are about level with the floor.', 'Stand back up by pushing through your whole foot.'], avoid: 'Leaning far forward or letting the heels lift.' },
   'cable-row': { steps: ['Sit tall, feet on the platform, knees slightly bent.', 'Pull the handle to your belly, squeezing your shoulder blades together.', 'Let your arms straighten slowly without rounding forward.'], avoid: 'Rocking your whole body back and forth to move the weight.' },
   stepup: { steps: ['Stand facing a sturdy box or step, a dumbbell in each hand.', 'Place one whole foot on the box and drive through it to stand up.', 'Step down with control. Do all reps, then switch legs.'], avoid: 'Pushing off the back foot instead of the one on the box.' },
+  superman: { steps: ['Lie face down, arms stretched out in front.', 'Lift your chest, arms and legs a few centimetres off the floor.', 'Hold for 2 seconds, then lower slowly.'], avoid: 'Cranking your neck up — keep your eyes on the floor.' },
+  'pike-pushup': { steps: ['Start in a push-up, then walk your feet in so your hips point up.', 'Bend your elbows and lower the top of your head towards the floor.', 'Press back up. Feet on a step makes it harder.'], avoid: 'Letting your hips drop — the more upright you are, the more it works the shoulders.' },
+  'bw-squat': { steps: ['Feet shoulder-width, arms out in front for balance.', 'Sit down and back until your thighs are about level with the floor.', 'Push through your whole foot to stand.'], avoid: 'Heels lifting or knees caving inwards.' },
+  'bw-hinge': { steps: ['Stand tall, hands on hips, knees soft.', 'Push your hips back with a flat back until you feel your hamstrings.', 'Squeeze your glutes to stand back up.'], avoid: 'Rounding your back or bending your knees into a squat.' },
+  'bw-lunge': { steps: ['Stand tall, hands on hips.', 'Step one foot back and lower until both knees bend to about 90°.', 'Push through the front foot to return. Switch legs after your reps.'], avoid: 'Front knee wobbling inwards.' },
+  'bw-bridge': { steps: ['Lie on your back, knees bent, feet flat.', 'Push through your heels and lift your hips.', 'Squeeze 2 seconds at the top, then lower.'], avoid: 'Pushing from your lower back instead of your glutes.' },
+  'bw-stepup': { steps: ['Face the bottom stair, hand on the rail.', 'Put your whole foot on the step and drive up through it.', 'Step down with control. Switch legs after your reps.'], avoid: 'Pushing off the floor with the back foot.' },
   'side-plank': { steps: ['Lie on your side, elbow under your shoulder, legs stacked.', 'Lift your hips so your body forms a straight line.', 'Hold, breathing steadily, then switch sides.'], avoid: 'Hips dropping towards the floor or rolling forward.' },
 }

@@ -1,10 +1,13 @@
 import { useState } from 'react'
+import { MessageCircle } from 'lucide-react'
+import CoachChat from '../components/CoachChat.jsx'
 import DayDial from '../components/DayDial.jsx'
+import MobilityPlayer from '../components/MobilityPlayer.jsx'
 import CheckIn from '../components/CheckIn.jsx'
 import { Dialog, MacroBar } from '../components/ui.jsx'
 import { MEALS } from '../data/mealPlan.js'
 import { dayKey, duration, hoursOf, lastNDays, prettyDay, weekdayLetter } from '../lib/dates.js'
-import { CHECKIN_QUESTIONS, dayTotals, insight, planSlot, plannedKcal, readiness, recovery, sessionsOn, setsFor, suggestion, volume, workoutForDay } from '../lib/logic.js'
+import { CHECKIN_QUESTIONS, dayTotals, insight, planSlot, plannedKcal, plansFor, readiness, recovery, sessionsOn, setsFor, suggestion, volume, workoutForDay } from '../lib/logic.js'
 import { startSession } from '../lib/session.js'
 import { getDay, useStore } from '../lib/store.jsx'
 import { useNow } from '../lib/useNow.js'
@@ -18,15 +21,16 @@ export default function Today({ go }) {
   const { state, update } = useStore()
   const now = useNow(30000)
   const [checkinOpen, setCheckinOpen] = useState(false)
+  const [coachOpen, setCoachOpen] = useState(false)
 
   const key = dayKey(now)
   const day = getDay(state, key)
   const p = state.profile
-  const workout = workoutForDay(key)
+  const workout = workoutForDay(key, p)
   const done = sessionsOn(state, key)
   const ready = readiness(day.checkin)
   const totals = dayTotals(day)
-  const planned = plannedKcal(day, p.diet)
+  const planned = plannedKcal(day, p.diet, plansFor(state, key))
   const nowH = now.getHours() + now.getMinutes() / 60
   const wkH = hoursOf(p.workoutTime)
 
@@ -35,7 +39,7 @@ export default function Today({ go }) {
   for (const f of day.foods) events.push({ start: hoursOf(f.time), end: hoursOf(f.time) + 0.35, kind: 'food', logged: true })
   for (const m of MEALS) {
     if (day.plan[m]) continue
-    const t = hoursOf(planSlot(p.diet, m).time)
+    const t = hoursOf(planSlot(p.diet, m, plansFor(state, key)[m]).time)
     events.push({ start: t, end: t + 0.4, kind: 'food', logged: false })
   }
   for (const s of done) events.push({ start: hoursOfStamp(s.startedAt), end: hoursOfStamp(s.finishedAt), kind: 'training', logged: true })
@@ -49,7 +53,7 @@ export default function Today({ go }) {
       const kcal = logged.reduce((s, f) => s + f.kcal, 0)
       timeline.push({ t: logged[0].time, text: `${m} · ${kcal} kcal`, logged: true, kind: 'food' })
     } else if (!day.plan[m]) {
-      const slot = planSlot(p.diet, m)
+      const slot = planSlot(p.diet, m, plansFor(state, key)[m])
       timeline.push({ t: slot.time, text: `${m} · ~${slot.kcal} kcal`, logged: false, kind: 'food' })
     }
   }
@@ -210,7 +214,7 @@ export default function Today({ go }) {
             {week.map((w) => (
               <div key={w.k} style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
                 <span title={w.ate ? 'Food logged' : 'No food logged'} style={{ width: 8, height: 8, borderRadius: '50%', boxSizing: 'border-box', background: w.ate ? 'var(--mint)' : 'transparent', border: w.ate ? 0 : '1.5px solid var(--line-strong)' }} />
-                <div style={{ width: '100%', borderRadius: 6, boxSizing: 'border-box', height: w.v ? 20 + (w.v / maxV) * 80 : w.planned ? 90 : 14, background: w.v ? 'var(--ember)' : w.planned ? 'transparent' : '#2e352f', border: w.planned && !w.v ? '2px dashed var(--text)' : 0 }} />
+                <div style={{ width: '100%', borderRadius: 6, boxSizing: 'border-box', height: w.v ? 20 + (w.v / maxV) * 80 : w.planned ? 90 : 14, background: w.v ? 'var(--ember)' : w.planned ? 'transparent' : 'var(--equip)', border: w.planned && !w.v ? '2px dashed var(--text)' : 0 }} />
                 <span className="m" style={{ fontSize: 12, color: w.k === key ? 'var(--ember)' : 'var(--muted)', fontWeight: w.k === key ? 600 : 400 }}>{w.k === key ? 'TODAY' : weekdayLetter(w.k)}</span>
               </div>
             ))}
@@ -233,9 +237,13 @@ export default function Today({ go }) {
           ) : (
             <p className="empty">Log food on at least 3 days and notes based on your own numbers will show up here. No guesses before there’s data.</p>
           )}
+          <button className="btn" style={{ alignSelf: 'flex-start', marginTop: 'auto' }} onClick={() => setCoachOpen(true)}>
+            <MessageCircle size={16} aria-hidden="true" /> Ask the coach
+          </button>
         </section>
       </div>
 
+      {coachOpen && <CoachChat onClose={() => setCoachOpen(false)} />}
       {checkinOpen && (
         <Dialog title="How’s the body today?" onClose={() => setCheckinOpen(false)}>
           <CheckIn onDone={() => setCheckinOpen(false)} />
@@ -247,6 +255,7 @@ export default function Today({ go }) {
 
 function SessionCard({ workout, ready, done, go }) {
   const { state, update } = useStore()
+  const [reset, setReset] = useState(false)
   if (done.length) {
     const s = done[done.length - 1]
     const mins = (s.finishedAt - s.startedAt) / 60000
@@ -258,12 +267,19 @@ function SessionCard({ workout, ready, done, go }) {
       </section>
     )
   }
-  if (!workout) {
+  if (!workout || ready?.level === 'easy') {
+    const didReset = getDay(state, dayKey()).mobility
     return (
-      <section className="card" aria-label="Today's session">
-        <h2 className="x card-title">No session today</h2>
-        <p className="soft" style={{ lineHeight: 1.5 }}>Rest is part of the plan. Feel like moving anyway? Pick any session from Train.</p>
-        <button className="btn" onClick={() => go('train')}>Browse sessions</button>
+      <section className="card sky" aria-label="Today's session">
+        <h2 className="x card-title">{workout ? 'Easy day' : 'Rest day'}</h2>
+        <p className="soft" style={{ lineHeight: 1.5 }}>
+          {didReset ? 'Reset done today. Your body will thank you tomorrow.' : 'Rest is part of the plan. A 10-minute guided stretch helps you recover and feel less stiff.'}
+        </p>
+        <div className="row">
+          <button className="btn btn-light" onClick={() => setReset(true)}>{didReset ? 'Do it again' : 'Start 10-minute reset'}</button>
+          <button className="btn" onClick={() => go('train')}>Browse sessions</button>
+        </div>
+        {reset && <MobilityPlayer onClose={() => setReset(false)} />}
       </section>
     )
   }

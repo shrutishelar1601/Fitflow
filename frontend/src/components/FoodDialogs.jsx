@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
-import { Search } from 'lucide-react'
+import { Camera, PenLine, ScanBarcode, Search, Star, Zap } from 'lucide-react'
 import { FOODS, FOOD_SOURCE_NOTE, foodById, nutritionFor } from '../data/foods.js'
 import { mealPlan } from '../data/mealPlan.js'
 import { dayKey, timeHM } from '../lib/dates.js'
+import { foodKey, fromPer100, isFavorite, logTemplates, recentFoods, toggleFavorite } from '../lib/foodlog.js'
 import { editDay, newId, useStore } from '../lib/store.jsx'
-import { Dialog } from './ui.jsx'
+import { BarcodeLog, PhotoLog } from './FoodCapture.jsx'
+import { Dialog, SourceTag } from './ui.jsx'
 
 function MacroLine({ n }) {
   return (
@@ -21,7 +23,9 @@ function numberOr(v, fallback = 0) {
 
 export function AddFoodDialog({ date, meal, onClose }) {
   const { state, update, notify } = useStore()
-  const [tab, setTab] = useState('list')
+  const recents = useMemo(() => recentFoods(state, 10), [state])
+  const favorites = state.favorites ?? []
+  const [tab, setTab] = useState(recents.length || favorites.length ? 'quick' : 'list')
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState(null)
   const [grams, setGrams] = useState('')
@@ -35,24 +39,69 @@ export function AddFoodDialog({ date, meal, onClose }) {
   const time = date === dayKey() ? timeHM() : mealPlan(state.profile.diet)[meal].time
 
   function addEntry(entry) {
+    addEntries([entry])
+  }
+
+  function addEntries(entries) {
     update((d) => {
       const day = editDay(d, date)
-      day.foods.push({ id: newId(), meal, time, ...entry })
+      for (const entry of entries) day.foods.push({ id: newId(), meal, time, ...entry })
       if (!day.plan[meal]) day.plan[meal] = 'replaced'
     })
     notify(`Added to ${meal.toLowerCase()}`)
     onClose()
   }
 
+  function logAgain(template) {
+    update((d) => logTemplates(d, date, meal, [template], state.profile))
+    notify(`${template.name} added to ${meal.toLowerCase()}`)
+    onClose()
+  }
+
+  const star = (template) => update((d) => toggleFavorite(d, template))
+
   const g = numberOr(grams)
   const preview = picked && g > 0 ? nutritionFor(picked, g) : null
 
   return (
     <Dialog title={`Add to ${meal}`} onClose={onClose}>
-      <div className="seg" role="group" aria-label="Where the food comes from">
-        <button aria-pressed={tab === 'list'} onClick={() => setTab('list')}>Food list</button>
-        <button aria-pressed={tab === 'custom'} onClick={() => setTab('custom')}>Enter my own</button>
+      <div className="seg seg-icons" role="group" aria-label="How to add food">
+        {[
+          ['quick', 'Quick', Zap],
+          ['list', 'Search', Search],
+          ['photo', 'Photo', Camera],
+          ['barcode', 'Barcode', ScanBarcode],
+          ['custom', 'Own', PenLine],
+        ].map(([id, label, Icon]) => (
+          <button key={id} aria-pressed={tab === id} onClick={() => { setTab(id); setPicked(null) }}>
+            <Icon size={16} aria-hidden="true" />
+            <span>{label}</span>
+          </button>
+        ))}
       </div>
+
+      {tab === 'quick' && (
+        <div className="stack">
+          {favorites.length > 0 && (
+            <section className="stack" style={{ gap: 6 }}>
+              <span className="lbl">Favourites</span>
+              <QuickList items={favorites} state={state} onLog={logAgain} onStar={star} />
+            </section>
+          )}
+          <section className="stack" style={{ gap: 6 }}>
+            <span className="lbl">Recently eaten</span>
+            {recents.length ? (
+              <QuickList items={recents} state={state} onLog={logAgain} onStar={star} />
+            ) : (
+              <p className="soft small">Foods you log will show up here, so you can add them again with one tap.</p>
+            )}
+          </section>
+          <p className="muted small">Tap a food to add the same amount as last time. Tap the star to keep it in Favourites.</p>
+        </div>
+      )}
+
+      {tab === 'photo' && <PhotoLog onAdd={addEntries} />}
+      {tab === 'barcode' && <BarcodeLog onAdd={addEntries} />}
 
       {tab === 'list' && !picked && (
         <>
@@ -105,6 +154,16 @@ export function AddFoodDialog({ date, meal, onClose }) {
           </div>
           {preview && <MacroLine n={preview} />}
           {picked.est && <p className="small" style={{ color: 'var(--ember-soft)' }}>This food varies a lot by recipe or brand, so it is saved as an estimate.</p>}
+          {preview && (() => {
+            const t = { foodId: picked.id, name: picked.name, grams: g, source: 'typical', est: !!picked.est, ...preview }
+            t.key = foodKey(t)
+            const on = isFavorite(state, t.key)
+            return (
+              <button className="btn-link" style={{ alignSelf: 'flex-start', display: 'inline-flex', gap: 6, alignItems: 'center' }} onClick={() => star(t)}>
+                <Star size={15} fill={on ? 'currentColor' : 'none'} aria-hidden="true" /> {on ? 'In favourites' : `Save ${g} g as a favourite`}
+              </button>
+            )
+          })()}
           <button
             className="btn btn-primary btn-big"
             disabled={!preview}
@@ -156,19 +215,42 @@ export function AddFoodDialog({ date, meal, onClose }) {
   )
 }
 
+function QuickList({ items, state, onLog, onStar }) {
+  return (
+    <ul className="list">
+      {items.map((t) => {
+        const on = isFavorite(state, t.key)
+        return (
+          <li key={t.key}>
+            <button className="btn-link" style={{ textDecoration: 'none', color: 'var(--text)', textAlign: 'left', flex: 1, padding: 0, minWidth: 0 }} onClick={() => onLog(t)}>
+              {t.name}
+              <span className="m muted small"> · {t.grams ? `${t.grams} g` : t.amount || '1 portion'} · {t.est ? '~' : ''}{t.kcal} kcal</span>
+            </button>
+            <SourceTag entry={t} />
+            <button className="icon-btn sm" aria-label={on ? `Remove ${t.name} from favourites` : `Add ${t.name} to favourites`} aria-pressed={on} onClick={() => onStar(t)} style={on ? { color: 'var(--ember)' } : undefined}>
+              <Star size={15} fill={on ? 'currentColor' : 'none'} />
+            </button>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 export function EditFoodDialog({ date, entry, onClose }) {
   const { update, notify } = useStore()
   const food = entry.foodId ? foodById(entry.foodId) : null
   const [grams, setGrams] = useState(String(entry.grams ?? ''))
   const [vals, setVals] = useState({ kcal: entry.kcal, p: entry.p, c: entry.c, f: entry.f })
   const g = numberOr(grams)
-  const preview = food && g > 0 ? nutritionFor(food, g) : null
+  const scalable = food || entry.per100
+  const preview = g > 0 ? (food ? nutritionFor(food, g) : entry.per100 ? fromPer100(entry.per100, g) : null) : null
 
   function save() {
     update((d) => {
       const e = editDay(d, date).foods.find((x) => x.id === entry.id)
       if (!e) return
-      if (food) Object.assign(e, { grams: g, ...preview })
+      if (scalable) Object.assign(e, { grams: g, ...preview })
       else Object.assign(e, { kcal: Math.round(numberOr(vals.kcal)), p: numberOr(vals.p), c: numberOr(vals.c), f: numberOr(vals.f) })
     })
     notify('Entry updated')
@@ -187,7 +269,7 @@ export function EditFoodDialog({ date, entry, onClose }) {
   return (
     <Dialog title="Edit entry" onClose={onClose}>
       <strong>{entry.name}</strong>
-      {food ? (
+      {scalable ? (
         <>
           <div className="field">
             <label htmlFor="e-grams">Grams</label>
@@ -206,8 +288,8 @@ export function EditFoodDialog({ date, entry, onClose }) {
         </div>
       )}
       <div className="row">
-        <button className="btn btn-light" onClick={save} disabled={food && !preview}>Save</button>
-        <button className="btn" style={{ color: 'var(--danger)', borderColor: '#5a2a2a' }} onClick={remove}>Delete</button>
+        <button className="btn btn-light" onClick={save} disabled={scalable && !preview}>Save</button>
+        <button className="btn btn-danger" onClick={remove}>Delete</button>
       </div>
     </Dialog>
   )

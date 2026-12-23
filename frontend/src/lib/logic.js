@@ -3,7 +3,8 @@
 
 import { foodById, nutritionFor } from '../data/foods.js'
 import { MEALS, mealPlan } from '../data/mealPlan.js'
-import { MUSCLES, WEEK_PLAN, WORKOUTS } from '../data/workouts.js'
+import { RECIPES, recipeNutrition } from '../data/recipes.js'
+import { DEFAULT_DAYS, MUSCLES, ROTATION, WORKOUTS, exercisesFor } from '../data/workouts.js'
 import { fromKey, lastNDays } from './dates.js'
 import { getDay } from './store.jsx'
 
@@ -17,19 +18,31 @@ export function dayTotals(day) {
   )
 }
 
-export function planSlot(diet, slot) {
+// What's planned for one meal. If the user picked a recipe for that day in
+// the meal planner it wins; otherwise the default suggestion is used.
+export function planSlot(diet, slot, recipeId) {
   const plan = mealPlan(diet)[slot]
+  const recipe = recipeId ? RECIPES.find((r) => r.id === recipeId) : null
+  if (recipe) {
+    const n = recipeNutrition(recipe)
+    return { time: plan.time, items: n.items, kcal: n.kcal, recipe, n }
+  }
   const items = plan.items.map(([id, grams]) => {
     const food = foodById(id)
     return { food, grams, ...nutritionFor(food, grams) }
   })
   const kcal = items.reduce((s, i) => s + i.kcal, 0)
-  return { time: plan.time, items, kcal }
+  return { time: plan.time, items, kcal, recipe: null }
+}
+
+// The planner's choices for a date ({ Breakfast: recipeId, ... }).
+export function plansFor(state, key) {
+  return state.mealPlans?.[key] ?? {}
 }
 
 // Calories still planned for the day (slots not yet eaten, replaced or skipped).
-export function plannedKcal(day, diet) {
-  return MEALS.filter((m) => !day.plan[m]).reduce((s, m) => s + planSlot(diet, m).kcal, 0)
+export function plannedKcal(day, diet, plans = {}) {
+  return MEALS.filter((m) => !day.plan[m]).reduce((s, m) => s + planSlot(diet, m, plans[m]).kcal, 0)
 }
 
 /* ---------------- Check-in & readiness ---------------- */
@@ -57,9 +70,22 @@ export function setsFor(exercise, ready) {
 
 /* ---------------- Training ---------------- */
 
-export function workoutForDay(key) {
-  const id = WEEK_PLAN[fromKey(key).getDay()]
-  return id ? WORKOUTS[id] : null
+// A workout with its exercises resolved for this user's equipment (and any swaps).
+export function resolvedWorkout(id, profile, swaps) {
+  const w = WORKOUTS[id]
+  return { ...w, exercises: exercisesFor(id, profile?.equipment, swaps) }
+}
+
+// Training days rotate through the plan: 1st day A, 2nd day B, 3rd day C, repeat.
+export function workoutIdForDay(key, profile) {
+  const days = [...(profile?.trainDays?.length ? profile.trainDays : DEFAULT_DAYS)].sort()
+  const i = days.indexOf(fromKey(key).getDay())
+  return i === -1 ? null : ROTATION[i % ROTATION.length]
+}
+
+export function workoutForDay(key, profile) {
+  const id = workoutIdForDay(key, profile)
+  return id ? resolvedWorkout(id, profile) : null
 }
 
 export function sessionsOn(state, key) {
@@ -104,6 +130,34 @@ export function recovery(sessions, now = Date.now()) {
     const pct = Math.min(100, Math.round((hours / 48) * 100))
     return { muscle: m, pct, fresh: pct >= 100 }
   })
+}
+
+// Best result for one exercise: heaviest weight, or most reps/seconds if bodyweight.
+export function bestOf(sets) {
+  if (!sets.length) return null
+  const maxW = Math.max(...sets.map((s) => s.w))
+  if (maxW > 0) return { kind: 'kg', value: maxW, reps: Math.max(...sets.filter((s) => s.w === maxW).map((s) => s.r)) }
+  return { kind: 'reps', value: Math.max(...sets.map((s) => s.r)) }
+}
+
+const beats = (a, b) => a.kind === 'kg' && b.kind === 'kg' ? a.value > b.value || (a.value === b.value && a.reps > b.reps) : a.kind === b.kind && a.value > b.value
+
+// Records set in `session` compared with everything before it.
+export function recordsIn(session, earlier) {
+  const prs = []
+  for (const e of session.entries) {
+    const now = bestOf(e.sets)
+    if (!now) continue
+    const before = earlier.flatMap((s) => s.entries.filter((x) => x.exId === e.exId).flatMap((x) => x.sets))
+    const prev = bestOf(before)
+    if (prev && beats(now, prev)) prs.push({ exId: e.exId, name: e.name, unit: e.unit, ...now })
+  }
+  return prs
+}
+
+export function prText(pr) {
+  if (pr.kind === 'kg') return `${pr.value} kg × ${pr.reps}`
+  return `${pr.value}${pr.unit === 's' ? ' s' : ' reps'}`
 }
 
 export function volume(session) {
