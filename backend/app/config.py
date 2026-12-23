@@ -10,9 +10,9 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-# Without a .env file the server falls back to a local SQLite file, which is
-# handy for trying things out. The real setup uses MySQL (see setup_database.py).
-DATABASE_URL = os.getenv("DATABASE_URL") or f"sqlite:///{BASE_DIR / 'dev.db'}"
+# Default: a single SQLite file, backend/fitflow.db (Git never uploads it).
+# To use MySQL later, run setup_database.py, which puts a MySQL address here.
+DATABASE_URL = os.getenv("DATABASE_URL") or f"sqlite:///{(BASE_DIR / 'fitflow.db').as_posix()}"
 
 SECRET_KEY = os.getenv("SECRET_KEY") or ""
 if not SECRET_KEY:

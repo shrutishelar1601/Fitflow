@@ -4,33 +4,26 @@ Handles accounts (sign up, sign in, delete account) and the cloud backup of
 each person's FitFlow data. Passwords are stored as Argon2 hashes, logins use
 signed tokens, and the AI key is never stored on the server.
 
-## First-time setup (once)
-
-Open a terminal in this `backend` folder and run:
-
-```
-.venv\Scripts\python setup_database.py
-```
-
-It asks for your MySQL root password (hidden while typing), creates the
-`fitflow` database and a limited `fitflow_app` user, and writes `.env`.
-Never share or commit `.env`.
-
-If `.venv` is missing (e.g. on a new computer):
-
-```
-C:\Users\shrut\AppData\Local\Programs\Python\Python313\python.exe -m venv .venv
-.venv\Scripts\python -m pip install -r requirements-dev.txt
-```
-
 ## Start the server
 
-```
-.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
-```
+Double-click **start-server.cmd** in this folder (or run it from a terminal).
+The first time, it sets up Python's add-ons and creates `.env` with a
+secret key. Leave the window open while you use the app; close it to stop.
 
 Then start the app as usual (`npm run dev` in `frontend`). The app sends
 `/api/...` requests to this server. Interactive API docs: http://127.0.0.1:8000/docs
+
+## Where the data lives
+
+- **Now:** a single SQLite file, `backend/fitflow.db`. Back it up by copying
+  the file. Git ignores it on purpose (it holds people's personal data).
+- **Later (MySQL):** run `.venv\Scripts\python setup_database.py`. It asks for
+  your MySQL root password (hidden), creates the `fitflow` database and a
+  limited `fitflow_app` user, and adds the address to `.env`. The code
+  works with both, so nothing else changes. Existing SQLite accounts are not
+  copied across automatically.
+
+Never share or commit `.env`: it holds the secret key (and the MySQL password, if used).
 
 ## Run the tests
 
