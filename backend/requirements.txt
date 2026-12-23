@@ -1,0 +1,8 @@
+# The FitFlow server. Install with:  .venv\Scripts\python -m pip install -r requirements.txt
+fastapi[standard]>=0.115      # the web framework (includes uvicorn server + email validation)
+sqlalchemy>=2.0               # talks to the database in Python instead of raw SQL
+pymysql>=1.1                  # lets SQLAlchemy reach MySQL
+cryptography>=42              # needed by pymysql for MySQL 8's login method
+argon2-cffi>=23.1             # password hashing (passwords are never stored as-is)
+pyjwt>=2.8                    # login tokens
+python-dotenv>=1.0            # reads settings from the private .env file

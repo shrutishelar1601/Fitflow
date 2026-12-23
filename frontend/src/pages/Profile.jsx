@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Dialog, Logo, Segmented } from '../components/ui.jsx'
 import { EQUIPMENT, WEEKDAYS } from '../data/workouts.js'
 import { useStore } from '../lib/store.jsx'
+import { useCloud } from '../lib/cloud.jsx'
+import { AccountPanel, SignInForm } from '../components/Account.jsx'
 import { requestNotifyPermission } from '../lib/reminders.js'
 import { clearPhotos } from '../lib/photos.js'
 
@@ -89,6 +91,8 @@ function ProfileForm({ initial, submitLabel, onSubmit }) {
 
 export function Onboarding() {
   const { state, update } = useStore()
+  const { account } = useCloud()
+  const [signingIn, setSigningIn] = useState(false)
   return (
     <div style={{ maxWidth: 560, margin: '0 auto', padding: '40px 20px 80px' }} className="stack">
       <div className="row" style={{ gap: 12 }}>
@@ -99,8 +103,18 @@ export function Onboarding() {
         Your fitness.<br /><span style={{ color: 'var(--ember)' }}>Your rhythm.</span>
       </h1>
       <p className="soft" style={{ lineHeight: 1.55 }}>
-        One minute of setup. Everything stays on this device for now — nothing is sent anywhere.
+        One minute of setup. Everything stays on this device unless you sign in to back it up.
       </p>
+      {account ? (
+        <p className="small" style={{ color: 'var(--mint)' }}>Signed in as {account.user.email}. Your answers below will be backed up.</p>
+      ) : (
+        <button className="btn-link" style={{ alignSelf: 'flex-start' }} onClick={() => setSigningIn(true)}>Already use FitFlow? Sign in to bring your data here</button>
+      )}
+      {signingIn && (
+        <Dialog title="Sign in" onClose={() => setSigningIn(false)}>
+          <SignInForm onDone={() => setSigningIn(false)} />
+        </Dialog>
+      )}
       <ProfileForm
         initial={{ ...state.profile, name: state.profile.name }}
         submitLabel="Start"
@@ -112,6 +126,7 @@ export function Onboarding() {
 
 export function SettingsDialog({ onClose }) {
   const { state, update, notify, reset } = useStore()
+  const cloud = useCloud()
   return (
     <Dialog title="You" onClose={onClose}>
       <ProfileForm
@@ -123,6 +138,7 @@ export function SettingsDialog({ onClose }) {
           onClose()
         }}
       />
+      <AccountPanel />
       <AppSettings />
       <div className="stack" style={{ gap: 10, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
         <span className="lbl">Your data</span>
@@ -146,7 +162,8 @@ export function SettingsDialog({ onClose }) {
           <button
             className="btn btn-danger"
             onClick={() => {
-              if (window.confirm('Delete everything — profile, food, workouts, weights, progress photos? This can’t be undone.')) {
+              if (window.confirm(`Delete everything on this device — profile, food, workouts, weights, progress photos? This can’t be undone.${cloud.account ? ' You will be signed out; your cloud backup stays until you delete your account.' : ''}`)) {
+                cloud.signOut()
                 clearPhotos().catch(() => {})
                 reset()
                 onClose()

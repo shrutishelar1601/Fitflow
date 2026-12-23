@@ -63,13 +63,18 @@ export function editDay(draft, key) {
   return draft.days[key]
 }
 
+// Fill in anything missing from saved data (older saves, cloud copies).
+// The AI key always stays on this device, so it's carried over from `keepFrom`.
+export function mergeLoaded(saved, keepFrom) {
+  const base = initialState()
+  return { ...base, ...saved, profile: { ...base.profile, ...saved.profile, aiKey: keepFrom?.profile?.aiKey ?? saved.profile?.aiKey ?? '' } }
+}
+
 function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return initialState()
-    const saved = JSON.parse(raw)
-    const base = initialState()
-    return { ...base, ...saved, profile: { ...base.profile, ...saved.profile } }
+    return mergeLoaded(JSON.parse(raw))
   } catch {
     return initialState()
   }
@@ -102,8 +107,11 @@ export function StoreProvider({ children }) {
 
   const reset = useCallback(() => setState(initialState()), [])
 
+  // Swap in a whole saved copy (e.g. the cloud backup).
+  const replace = useCallback((data) => setState((prev) => mergeLoaded(data, prev)), [])
+
   return (
-    <StoreContext.Provider value={{ state, update, notify: setToast, reset }}>
+    <StoreContext.Provider value={{ state, update, notify: setToast, reset, replace }}>
       {children}
       {toast && (
         <div className="toast" role="status">

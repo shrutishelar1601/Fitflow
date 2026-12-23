@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CalendarCheck2, Dumbbell, Plus, Salad, Sun, TrendingUp } from 'lucide-react'
+import { ConflictDialog } from './components/Account.jsx'
 import { Logo } from './components/ui.jsx'
 import Fuel from './pages/Fuel.jsx'
 import Habits from './pages/Habits.jsx'
@@ -7,6 +8,7 @@ import { Onboarding, SettingsDialog } from './pages/Profile.jsx'
 import Progress from './pages/Progress.jsx'
 import Today from './pages/Today.jsx'
 import Train from './pages/Train.jsx'
+import { CloudProvider } from './lib/cloud.jsx'
 import { StoreProvider, useStore } from './lib/store.jsx'
 import { useReminders } from './lib/reminders.js'
 
@@ -21,7 +23,10 @@ const PAGES = [
 export default function App() {
   return (
     <StoreProvider>
-      <Shell />
+      <CloudProvider>
+        <Shell />
+        <ConflictDialog />
+      </CloudProvider>
     </StoreProvider>
   )
 }
