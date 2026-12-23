@@ -1,4 +1,4 @@
-# FitFlow server (FastAPI + MySQL)
+# FitFlow server (FastAPI + SQLite, MySQL optional)
 
 Handles accounts (sign up, sign in, delete account) and the cloud backup of
 each person's FitFlow data. Passwords are stored as Argon2 hashes, logins use
